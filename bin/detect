@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+
+# This script determines if the buildpack should be applied.
+
+# Exit codes
+# 0: The buildpack is a match for the app.
+# 100: The buildpack is not a match for the app.
+
+# Exit immediately if a command exits with a non-zero status.
+set -o errexit
+# Treat unset variables as an error when substituting.
+set -o nounset
+# The return value of a pipeline is the status of the last command to exit
+# with a non-zero status, or zero if no command exited with a non-zero status.
+set -o pipefail
+
+# BUILD_DIR: The app's source code directory, and where the final slug is built.
+BUILD_DIR=${1:-}
+
+if [ -f "$BUILD_DIR/extra_binaries.txt" ]; then
+  echo "Extra Binaries"
+  exit 0
+else
+  exit 100
+fi

@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+
+# This script is the core of the buildpack. It downloads,
+# extracts, and installs the specified binaries.
+
+set -o errexit
+set -o nounset
+set -o pipefail
+
+# 1. ARGUMENTS
+# The platform provides these directories as arguments.
+# BUILD_DIR: The app's source code directory, and where the final slug is built.
+# CACHE_DIR: A directory for caching assets between builds.
+# ENV_DIR: A directory for setting environment variables.
+BUILD_DIR=${1:-}
+CACHE_DIR=${2:-}
+ENV_DIR=${3:-}
+
+EXTRA_BINARIES_FILE="$BUILD_DIR/extra_binaries.txt"
+
+echo "-----> Extra Binaries Buildpack"
+
+# If the config file doesn't exist, exit gracefully. The 'detect' script
+# should prevent this, but it's good practice to check.
+if [ ! -f "$EXTRA_BINARIES_FILE" ]; then
+  echo "       No extra_binaries.txt file found. Skipping."
+  exit 0
+fi
+
+BIN_DIR="$BUILD_DIR/bin"
+mkdir -p "$BIN_DIR"
+
+# Read the extra_binaries.txt file line by line.
+# IFS= prevents leading/trailing whitespace trimming.
+# -r prevents backslash escapes from being interpreted.
+while IFS= read -r url || [ -n "$url" ]; do
+  # Skip empty lines
+  if [ -z "$url" ]; then
+    continue
+  fi
+
+  echo "-----> Processing URL: $url"
+  filename=$(basename "$url")
+  download_path="$CACHE_DIR/downloads/$filename"
+  mkdir -p "$CACHE_DIR/downloads"
+  extract_tmp_dir=$(mktemp -d)
+
+  # Download the file using curl.
+  echo "       Downloading $filename..."
+  # -s: silent, -L: follow redirects, --retry 3: retry on transient errors
+  curl -sL --retry 3 "$url" -o "$download_path"
+  echo "       Download complete."
+
+  # Decompress the .tar.gz file into a temporary directory.
+  echo "       Extracting..."
+  # -x: extract, -z: gzip, -f: file, -C: change directory
+  tar -xzf "$download_path" -C "$extract_tmp_dir"
+  echo "       Extraction complete."
+
+  # Find all executable files within the extracted contents and copy them.
+  # This is robust as it doesn't assume the binary has a specific name
+  # or is in a specific subdirectory.
+  echo "       Finding and copying executables to $BIN_DIR..."
+  find "$extract_tmp_dir" -type f -executable -exec cp {} "$BIN_DIR/" \;
+  
+  # Clean up the temporary extraction directory.
+  rm -rf "$extract_tmp_dir"
+
+done < "$EXTRA_BINARIES_FILE"

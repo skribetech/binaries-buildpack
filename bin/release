@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+
+# This script provides metadata to the platform.
+# For this buildpack, no specific release metadata is needed.
+
+set -o errexit
+set -o nounset
+set -o pipefail
+
+# The release script is typically used for things like specifying
+# default process types. We don't need that here, so we can
+# output an empty YAML document.
+echo "--- {}"
